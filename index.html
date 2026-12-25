@@ -308,12 +308,13 @@
     let isRunning = false;
     let keys = {};
     let animationFrameId = null;
+    let lastFrameTime = 0;
     const clouds = [
-      { x: 120, y: 150, scale: 0.75, speed: 0.35 },
-      { x: 680, y: 250, scale: 0.55, speed: 0.55 },
-      { x: 360, y: 120, scale: 0.45, speed: 0.25 },
-      { x: 300, y: 520, scale: 1.25, speed: 0.18 },
-      { x: 650, y: 530, scale: 1.45, speed: 0.22 }
+      { x: 120, y: 150, scale: 0.75, speed: 21 },
+      { x: 680, y: 250, scale: 0.55, speed: 33 },
+      { x: 360, y: 120, scale: 0.45, speed: 15 },
+      { x: 300, y: 520, scale: 1.25, speed: 11 },
+      { x: 650, y: 530, scale: 1.45, speed: 13 }
     ];
 
     function drawCloud(x, y, scale = 1) {
@@ -396,9 +397,9 @@
       drawPlayer();
     }
 
-    function updateClouds() {
+    function updateClouds(deltaSeconds) {
       clouds.forEach((cloud) => {
-        cloud.x += cloud.speed;
+        cloud.x += cloud.speed * deltaSeconds;
 
         const edge = 90 * cloud.scale;
         if (cloud.x - edge > canvas.width) {
@@ -407,22 +408,30 @@
       });
     }
 
-    function updatePlayer() {
+    function updatePlayer(deltaSeconds) {
+      const movement = player.speed * 60 * deltaSeconds;
       if (keys.ArrowLeft || keys.a) {
-        player.x -= player.speed;
+        player.x -= movement;
       }
       if (keys.ArrowRight || keys.d) {
-        player.x += player.speed;
+        player.x += movement;
       }
 
       player.x = Math.max(player.width / 2, Math.min(canvas.width - player.width / 2, player.x));
       player.y = Math.max(55, Math.min(canvas.height - 55, player.y));
     }
 
-    function gameLoop() {
+    function gameLoop(timestamp) {
       if (isRunning) {
-        updatePlayer();
-        updateClouds();
+        if (!lastFrameTime) {
+          lastFrameTime = timestamp;
+        }
+
+        const deltaSeconds = Math.min((timestamp - lastFrameTime) / 1000, 0.05);
+        lastFrameTime = timestamp;
+
+        updatePlayer(deltaSeconds);
+        updateClouds(deltaSeconds);
         drawScene();
         animationFrameId = requestAnimationFrame(gameLoop);
       }
@@ -431,7 +440,8 @@
     startButton.addEventListener("click", () => {
       if (!isRunning) {
         isRunning = true;
-        gameLoop();
+        lastFrameTime = 0;
+        gameLoop(performance.now());
       }
     });
 
@@ -442,7 +452,8 @@
         cancelAnimationFrame(animationFrameId);
       }
       if (isRunning) {
-        gameLoop();
+        lastFrameTime = 0;
+        gameLoop(performance.now());
       }
     });
 
@@ -459,8 +470,9 @@
       }
       isRunning = true;
       pauseButton.textContent = "Pause";
+      lastFrameTime = 0;
       drawScene();
-      gameLoop();
+      gameLoop(performance.now());
     });
 
     window.addEventListener("keydown", (event) => {
