@@ -402,7 +402,7 @@
     <footer class="game-controls">
       <button id="startButton" type="button">Start Game</button>
       <button id="pauseButton" type="button">Pause</button>
-      <button id="restartButton" type="button">Restart</button>
+      <button id="restartButton" type="button">Restart Level</button>
       <button id="stretchButton" type="button" title="Slow clouds down to stretch their duration">Stretch Time</button>
       <button id="compressButton" type="button" title="Speed clouds up to compress their duration">Compress Time</button>
       <label class="duration-control" for="cloudTimeControl">
@@ -796,6 +796,26 @@
       gameLoop(performance.now());
     }
 
+    function restartCurrentLevel() {
+      if (animationFrameId !== null) {
+        cancelAnimationFrame(animationFrameId);
+      }
+      score = levelScoreAtStart;
+      scoreDisplay.textContent = String(score);
+      loadLevel(currentLevel);
+      startGameLoop();
+    }
+
+    function restartGame() {
+      if (animationFrameId !== null) {
+        cancelAnimationFrame(animationFrameId);
+      }
+      score = 0;
+      scoreDisplay.textContent = "0";
+      loadLevel(1);
+      startGameLoop();
+    }
+
     function updatePlayer(deltaSeconds) {
       const previousFeet = player.y + 50;
       const movement = player.speed * 60 * deltaSeconds;
@@ -938,29 +958,18 @@
       }
     });
 
-    restartButton.addEventListener("click", () => {
-      if (animationFrameId !== null) {
-        cancelAnimationFrame(animationFrameId);
-      }
-      score = 0;
-      scoreDisplay.textContent = "0";
-      loadLevel(1);
-      startGameLoop();
-    });
+    restartButton.addEventListener("click", restartCurrentLevel);
 
     nextLevelButton.addEventListener("click", () => {
       if (gameOver) {
-        score = levelScoreAtStart;
-        scoreDisplay.textContent = String(score);
-        loadLevel(currentLevel);
+        restartCurrentLevel();
         startButton.focus();
-        startGameLoop();
       } else if (currentLevel === 1) {
         loadLevel(2);
         startButton.focus();
         startGameLoop();
       } else {
-        restartButton.click();
+        restartGame();
       }
     });
 
