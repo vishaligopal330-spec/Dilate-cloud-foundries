@@ -231,6 +231,29 @@
       box-shadow: 0 20px 55px rgba(2, 12, 27, 0.42);
     }
 
+    .completion-screen.is-win .completion-card {
+      border: 2px solid #ffd166;
+      background: linear-gradient(145deg, #fffdf4, #ffedb5);
+    }
+
+    .completion-screen.is-loss .completion-card {
+      border: 2px solid #ee9b9b;
+      background: linear-gradient(145deg, #fffafa, #f8dede);
+    }
+
+    .completion-badge {
+      margin: 0 0 0.45rem;
+      color: #a66a00;
+      font-size: 0.75rem;
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .completion-screen.is-loss .completion-badge {
+      color: #a12e3d;
+    }
+
     .completion-card h2 {
       margin: 0 0 0.6rem;
       color: #14517a;
@@ -392,6 +415,7 @@
       <p class="level-objective" id="levelObjective" role="status" aria-live="polite">Level 1 Objective: Jump across the clouds and collect the golden star.</p>
       <div class="completion-screen" id="completionScreen" role="dialog" aria-modal="true" aria-labelledby="completionTitle" hidden>
         <section class="completion-card">
+          <p class="completion-badge" id="completionBadge">Level Clear</p>
           <h2 id="completionTitle">Level 1 Complete!</h2>
           <p id="completionMessage">You collected the golden star.</p>
           <button id="nextLevelButton" type="button">Next Level</button>
@@ -430,6 +454,7 @@
     const dilationEnergyDisplay = document.getElementById("dilationEnergy");
     const countdownDisplay = document.getElementById("countdown");
     const completionScreen = document.getElementById("completionScreen");
+    const completionBadge = document.getElementById("completionBadge");
     const completionTitle = document.getElementById("completionTitle");
     const completionMessage = document.getElementById("completionMessage");
     const nextLevelButton = document.getElementById("nextLevelButton");
@@ -682,8 +707,11 @@
     function showLevelFailure(title, message, objective) {
       gameOver = true;
       levelComplete = true;
-      completionTitle.textContent = title;
-      completionMessage.textContent = message;
+      completionScreen.classList.remove("is-win");
+      completionScreen.classList.add("is-loss");
+      completionBadge.textContent = "Level Failed";
+      completionTitle.textContent = `Level ${currentLevel} Failed`;
+      completionMessage.textContent = `${title} ${message}`;
       nextLevelButton.textContent = "Retry Level";
       levelObjective.textContent = objective;
       updateDilationEnergyDisplay();
@@ -776,6 +804,8 @@
       levelComplete = false;
       gameOver = false;
       isRunning = false;
+      completionScreen.classList.remove("is-win", "is-loss");
+      completionBadge.textContent = "Level Clear";
       levelScoreAtStart = score;
       visitedPlatforms = new Set();
       lives = 3;
@@ -915,6 +945,9 @@
             if (!hitObstacle && distanceToGoal < goal.radius + 22) {
               goal.collected = true;
               levelComplete = true;
+              completionScreen.classList.remove("is-loss");
+              completionScreen.classList.add("is-win");
+              completionBadge.textContent = "Victory!";
               score += 100;
               scoreDisplay.textContent = String(score);
               completionTitle.textContent = `Level ${currentLevel} Complete!`;
