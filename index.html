@@ -380,6 +380,7 @@
       <p>Level: <span id="level">1</span></p>
       <p>Lives: <span id="lives">3</span></p>
       <p>Cloud Time: <span id="cloudDuration">1.0x</span></p>
+      <p>Dilation Energy: <span id="dilationEnergy">Unlimited</span></p>
     </section>
 
     <section class="game-board" aria-label="Game area">
@@ -424,6 +425,7 @@
     const scoreDisplay = document.getElementById("score");
     const levelDisplay = document.getElementById("level");
     const livesDisplay = document.getElementById("lives");
+    const dilationEnergyDisplay = document.getElementById("dilationEnergy");
     const completionScreen = document.getElementById("completionScreen");
     const completionTitle = document.getElementById("completionTitle");
     const completionMessage = document.getElementById("completionMessage");
@@ -477,6 +479,8 @@
     let animationFrameId = null;
     let lastFrameTime = 0;
     let cloudTimeFactor = 1;
+    const maxDilationEnergy = 100;
+    const dilationEnergyCost = 20;
     let currentLevel = 1;
     let clouds = levelConfigs[currentLevel].clouds.map((cloud) => ({ ...cloud }));
     let obstacles = (levelConfigs[currentLevel].obstacles || []).map((obstacle) => ({ ...obstacle }));
@@ -485,6 +489,7 @@
     let gameOver = false;
     let score = 0;
     let lives = 3;
+    let dilationEnergy = maxDilationEnergy;
 
     function drawCloud(x, y, scale = 1) {
       context.save();
@@ -669,6 +674,7 @@
         completionMessage.textContent = "The storm orbs caught you. Try Level 2 again.";
         nextLevelButton.textContent = "Retry Level";
         levelObjective.textContent = "Out of lives. Retry Level 2 to try again.";
+        updateDilationEnergyDisplay();
         completionScreen.hidden = false;
         startButton.disabled = true;
         pauseButton.disabled = true;
@@ -688,14 +694,34 @@
     }
 
     function setCloudTimeFactor(factor) {
-      cloudTimeFactor = Math.max(0.5, Math.min(2.5, factor));
+      const requestedFactor = Math.max(0.5, Math.min(2.5, factor));
+      const factorChange = requestedFactor - cloudTimeFactor;
+      if (currentLevel === 2 && factorChange !== 0) {
+        const requestedSteps = Math.round(Math.abs(factorChange) / 0.25);
+        const affordableSteps = Math.min(requestedSteps, Math.floor(dilationEnergy / dilationEnergyCost));
+        cloudTimeFactor += Math.sign(factorChange) * affordableSteps * 0.25;
+        dilationEnergy -= affordableSteps * dilationEnergyCost;
+        updateDilationEnergyDisplay();
+      } else {
+        cloudTimeFactor = requestedFactor;
+      }
+
       cloudDurationDisplay.textContent = `${cloudTimeFactor.toFixed(2)}x`;
       cloudTimeControl.value = String(cloudTimeFactor);
+    }
+
+    function updateDilationEnergyDisplay() {
+      dilationEnergyDisplay.textContent = currentLevel === 2 ? `${dilationEnergy}%` : "Unlimited";
+      const controlsDisabled = currentLevel === 2 && (dilationEnergy < dilationEnergyCost || levelComplete);
+      stretchButton.disabled = controlsDisabled;
+      compressButton.disabled = controlsDisabled;
+      cloudTimeControl.disabled = controlsDisabled;
     }
 
     function loadLevel(levelNumber) {
       const config = levelConfigs[levelNumber];
       currentLevel = levelNumber;
+      dilationEnergy = maxDilationEnergy;
       levelDisplay.textContent = String(levelNumber);
       levelObjective.textContent = config.objective;
       clouds = config.clouds.map((cloud) => ({ ...cloud }));
@@ -717,7 +743,9 @@
       startButton.disabled = false;
       pauseButton.disabled = false;
       pauseButton.textContent = "Pause";
+      cloudTimeFactor = 1;
       setCloudTimeFactor(1);
+      updateDilationEnergyDisplay();
       drawScene();
     }
 
@@ -820,6 +848,7 @@
               : "You collected the golden star and completed all available levels.";
             nextLevelButton.textContent = currentLevel === 1 ? "Next Level" : "Play Again";
             levelObjective.textContent = "Objective complete! Golden star collected.";
+            updateDilationEnergyDisplay();
             completionScreen.hidden = false;
             nextLevelButton.focus();
             startButton.disabled = true;
