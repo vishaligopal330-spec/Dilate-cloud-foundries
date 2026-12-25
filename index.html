@@ -423,6 +423,7 @@
     const levelObjective = document.getElementById("levelObjective");
     const scoreDisplay = document.getElementById("score");
     const levelDisplay = document.getElementById("level");
+    const livesDisplay = document.getElementById("lives");
     const completionScreen = document.getElementById("completionScreen");
     const completionTitle = document.getElementById("completionTitle");
     const completionMessage = document.getElementById("completionMessage");
@@ -443,7 +444,7 @@
       },
       2: {
         start: { x: 430, y: 430 },
-        objective: "Level 2 Objective: Time precise jumps across quicker, narrower clouds to collect the golden star.",
+        objective: "Level 2 Objective: Avoid storm orbs and jump across quicker clouds to collect the golden star.",
         goal: { x: 680, y: 150, radius: 40 },
         clouds: [
           { x: 120, y: 310, scale: 0.68, speed: 18 },
@@ -451,6 +452,10 @@
           { x: 430, y: 520, scale: 0.95, speed: 14 },
           { x: 550, y: 390, scale: 0.72, speed: 15 },
           { x: 660, y: 275, scale: 0.72, speed: 17 }
+        ],
+        obstacles: [
+          { x: 480, y: 315, minX: 455, maxX: 635, speed: 80, radius: 16 },
+          { x: 700, y: 175, minX: 620, maxX: 770, speed: -68, radius: 15 }
         ]
       }
     };
@@ -463,7 +468,8 @@
       speed: 5,
       velocityY: 0,
       groundedCloud: null,
-      grounded: false
+      grounded: false,
+      invulnerableTime: 0
     };
 
     let isRunning = false;
@@ -473,9 +479,12 @@
     let cloudTimeFactor = 1;
     let currentLevel = 1;
     let clouds = levelConfigs[currentLevel].clouds.map((cloud) => ({ ...cloud }));
+    let obstacles = (levelConfigs[currentLevel].obstacles || []).map((obstacle) => ({ ...obstacle }));
     let goal = { ...levelConfigs[currentLevel].goal, collected: false };
     let levelComplete = false;
+    let gameOver = false;
     let score = 0;
+    let lives = 3;
 
     function drawCloud(x, y, scale = 1) {
       context.save();
@@ -513,6 +522,30 @@
           context.lineTo(x, y);
         }
       }
+      context.closePath();
+      context.fill();
+      context.restore();
+    }
+
+    function drawObstacle(obstacle) {
+      context.save();
+      context.translate(obstacle.x, obstacle.y);
+      context.fillStyle = "rgba(54, 48, 101, 0.94)";
+      context.shadowColor = "rgba(94, 72, 160, 0.8)";
+      context.shadowBlur = 18;
+      context.beginPath();
+      context.arc(0, 0, obstacle.radius, 0, Math.PI * 2);
+      context.fill();
+      context.shadowBlur = 0;
+      context.fillStyle = "#ffe27a";
+      context.beginPath();
+      context.moveTo(-3, -11);
+      context.lineTo(5, -11);
+      context.lineTo(1, -2);
+      context.lineTo(8, -2);
+      context.lineTo(-5, 11);
+      context.lineTo(-2, 2);
+      context.lineTo(-8, 2);
       context.closePath();
       context.fill();
       context.restore();
@@ -581,6 +614,7 @@
       clouds.forEach((cloud) => {
         drawCloud(cloud.x, cloud.y, cloud.scale);
       });
+      obstacles.forEach(drawObstacle);
       drawGoal();
       drawPlayer();
     }
@@ -600,6 +634,59 @@
       });
     }
 
+    function updateObstacles(deltaSeconds) {
+      obstacles.forEach((obstacle) => {
+        obstacle.x += obstacle.speed * deltaSeconds;
+        if (obstacle.x < obstacle.minX) {
+          obstacle.x = obstacle.minX;
+          obstacle.speed = Math.abs(obstacle.speed);
+        } else if (obstacle.x > obstacle.maxX) {
+          obstacle.x = obstacle.maxX;
+          obstacle.speed = -Math.abs(obstacle.speed);
+        }
+      });
+    }
+
+    function handleObstacleCollisions(deltaSeconds) {
+      player.invulnerableTime = Math.max(0, player.invulnerableTime - deltaSeconds);
+      if (player.invulnerableTime > 0) {
+        return false;
+      }
+
+      const hit = obstacles.some((obstacle) => (
+        Math.hypot(player.x - obstacle.x, player.y - 10 - obstacle.y) < obstacle.radius + 22
+      ));
+      if (!hit) {
+        return false;
+      }
+
+      lives -= 1;
+      livesDisplay.textContent = String(lives);
+      if (lives === 0) {
+        gameOver = true;
+        levelComplete = true;
+        completionTitle.textContent = "Out of Lives!";
+        completionMessage.textContent = "The storm orbs caught you. Try Level 2 again.";
+        nextLevelButton.textContent = "Retry Level";
+        levelObjective.textContent = "Out of lives. Retry Level 2 to try again.";
+        completionScreen.hidden = false;
+        startButton.disabled = true;
+        pauseButton.disabled = true;
+        nextLevelButton.focus();
+        return true;
+      }
+
+      const start = levelConfigs[currentLevel].start;
+      player.x = start.x;
+      player.y = start.y;
+      player.velocityY = 0;
+      player.groundedCloud = null;
+      player.grounded = false;
+      player.invulnerableTime = 1.2;
+      keys = {};
+      return true;
+    }
+
     function setCloudTimeFactor(factor) {
       cloudTimeFactor = Math.max(0.5, Math.min(2.5, factor));
       cloudDurationDisplay.textContent = `${cloudTimeFactor.toFixed(2)}x`;
@@ -612,15 +699,20 @@
       levelDisplay.textContent = String(levelNumber);
       levelObjective.textContent = config.objective;
       clouds = config.clouds.map((cloud) => ({ ...cloud }));
+      obstacles = (config.obstacles || []).map((obstacle) => ({ ...obstacle }));
       goal = { ...config.goal, collected: false };
       player.x = config.start.x;
       player.y = config.start.y;
       player.velocityY = 0;
       player.groundedCloud = null;
       player.grounded = false;
+      player.invulnerableTime = 0;
       keys = {};
       levelComplete = false;
+      gameOver = false;
       isRunning = false;
+      lives = 3;
+      livesDisplay.textContent = "3";
       completionScreen.hidden = true;
       startButton.disabled = false;
       pauseButton.disabled = false;
@@ -712,10 +804,12 @@
 
         if (!levelComplete) {
           updateClouds(deltaSeconds);
+          updateObstacles(deltaSeconds);
           updatePlayer(deltaSeconds);
 
+          const hitObstacle = handleObstacleCollisions(deltaSeconds);
           const distanceToGoal = Math.hypot(player.x - goal.x, player.y - goal.y);
-          if (distanceToGoal < goal.radius + 22) {
+          if (!hitObstacle && distanceToGoal < goal.radius + 22) {
             goal.collected = true;
             levelComplete = true;
             score += 100;
@@ -770,7 +864,11 @@
     });
 
     nextLevelButton.addEventListener("click", () => {
-      if (currentLevel === 1) {
+      if (gameOver) {
+        loadLevel(currentLevel);
+        startButton.focus();
+        startGameLoop();
+      } else if (currentLevel === 1) {
         loadLevel(2);
         startButton.focus();
         startGameLoop();
