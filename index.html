@@ -331,7 +331,7 @@
       <canvas id="gameCanvas" width="800" height="600">
         Your browser does not support the canvas element.
       </canvas>
-      <p class="level-objective" id="levelObjective" role="status" aria-live="polite">Level 1: Reach the golden star!</p>
+      <p class="level-objective" id="levelObjective" role="status" aria-live="polite">Level 1 Objective: Jump across the clouds and collect the golden star.</p>
     </section>
 
     <footer class="game-controls">
@@ -612,7 +612,7 @@
             goal.collected = true;
             levelComplete = true;
             scoreDisplay.textContent = "100";
-            levelObjective.textContent = "Level 1 complete! Star collected.";
+            levelObjective.textContent = "Objective complete! Golden star collected.";
             startButton.disabled = true;
             pauseButton.disabled = true;
           }
@@ -658,7 +658,7 @@
       goal.collected = false;
       levelComplete = false;
       scoreDisplay.textContent = "0";
-      levelObjective.textContent = "Level 1: Reach the golden star!";
+      levelObjective.textContent = "Level 1 Objective: Jump across the clouds and collect the golden star.";
       startButton.disabled = false;
       pauseButton.disabled = false;
       setCloudTimeFactor(1);
