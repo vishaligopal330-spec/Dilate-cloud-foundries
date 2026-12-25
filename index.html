@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dilate Cloud Foundries</title>
+</head>
+<body>
+  <main class="game">
+    <header class="game-header">
+      <h1>Dilate Cloud Foundries</h1>
+    </header>
+
+    <section class="game-status" aria-label="Game status">
+      <p>Score: <span id="score">0</span></p>
+      <p>Level: <span id="level">1</span></p>
+      <p>Lives: <span id="lives">3</span></p>
+    </section>
+
+    <section class="game-board" aria-label="Game area">
+      <canvas id="gameCanvas" width="800" height="600">
+        Your browser does not support the canvas element.
+      </canvas>
+    </section>
+
+    <footer class="game-controls">
+      <button id="startButton" type="button">Start Game</button>
+      <button id="pauseButton" type="button">Pause</button>
+      <button id="restartButton" type="button">Restart</button>
+    </footer>
+  </main>
+</body>
+</html>
