@@ -308,6 +308,13 @@
     let isRunning = false;
     let keys = {};
     let animationFrameId = null;
+    const clouds = [
+      { x: 120, y: 150, scale: 0.75, speed: 0.35 },
+      { x: 680, y: 250, scale: 0.55, speed: 0.55 },
+      { x: 360, y: 120, scale: 0.45, speed: 0.25 },
+      { x: 300, y: 520, scale: 1.25, speed: 0.18 },
+      { x: 650, y: 530, scale: 1.45, speed: 0.22 }
+    ];
 
     function drawCloud(x, y, scale = 1) {
       context.save();
@@ -383,12 +390,21 @@
       context.arc(650, 105, 42, 0, Math.PI * 2);
       context.fill();
 
-      drawCloud(120, 150, 0.75);
-      drawCloud(680, 250, 0.55);
-      drawCloud(360, 120, 0.45);
-      drawCloud(300, 520, 1.25);
-      drawCloud(650, 530, 1.45);
+      clouds.forEach((cloud) => {
+        drawCloud(cloud.x, cloud.y, cloud.scale);
+      });
       drawPlayer();
+    }
+
+    function updateClouds() {
+      clouds.forEach((cloud) => {
+        cloud.x += cloud.speed;
+
+        const edge = 90 * cloud.scale;
+        if (cloud.x - edge > canvas.width) {
+          cloud.x = -edge;
+        }
+      });
     }
 
     function updatePlayer() {
@@ -406,6 +422,7 @@
     function gameLoop() {
       if (isRunning) {
         updatePlayer();
+        updateClouds();
         drawScene();
         animationFrameId = requestAnimationFrame(gameLoop);
       }
@@ -432,6 +449,11 @@
     restartButton.addEventListener("click", () => {
       player.x = 400;
       player.y = 430;
+      clouds[0].x = 120;
+      clouds[1].x = 680;
+      clouds[2].x = 360;
+      clouds[3].x = 300;
+      clouds[4].x = 650;
       if (animationFrameId !== null) {
         cancelAnimationFrame(animationFrameId);
       }
