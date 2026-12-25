@@ -409,7 +409,7 @@
         Cloud duration
         <input id="cloudTimeControl" type="range" min="0.5" max="2.5" step="0.25" value="1" aria-describedby="cloudDuration">
       </label>
-      <p class="control-hint">Move: A/D or ←/→ · Jump: Space, W, or ↑</p>
+      <p class="control-hint">Move: A/D or ←/→ · Jump: Space, W, or ↑ · New cloud +25 · Star +100</p>
     </footer>
   </main>
 
@@ -476,7 +476,8 @@
       velocityY: 0,
       groundedCloud: null,
       grounded: false,
-      invulnerableTime: 0
+      invulnerableTime: 0,
+      jumpInProgress: false
     };
 
     let isRunning = false;
@@ -493,9 +494,11 @@
     let levelComplete = false;
     let gameOver = false;
     let score = 0;
+    let levelScoreAtStart = 0;
     let lives = 3;
     let dilationEnergy = maxDilationEnergy;
     let timeRemaining = levelConfigs[1].timeLimit;
+    let visitedPlatforms = new Set();
 
     function drawCloud(x, y, scale = 1) {
       context.save();
@@ -665,6 +668,17 @@
       countdownDisplay.textContent = `${minutes}:${seconds}`;
     }
 
+    function awardPlatformChallenge(cloud) {
+      const platformIndex = clouds.indexOf(cloud);
+      if (platformIndex < 0 || visitedPlatforms.has(platformIndex)) {
+        return;
+      }
+
+      visitedPlatforms.add(platformIndex);
+      score += 25;
+      scoreDisplay.textContent = String(score);
+    }
+
     function showLevelFailure(title, message, objective) {
       gameOver = true;
       levelComplete = true;
@@ -710,6 +724,7 @@
       player.groundedCloud = null;
       player.grounded = false;
       player.invulnerableTime = 1.2;
+      player.jumpInProgress = false;
       keys = {};
       return true;
     }
@@ -756,10 +771,13 @@
       player.groundedCloud = null;
       player.grounded = false;
       player.invulnerableTime = 0;
+      player.jumpInProgress = false;
       keys = {};
       levelComplete = false;
       gameOver = false;
       isRunning = false;
+      levelScoreAtStart = score;
+      visitedPlatforms = new Set();
       lives = 3;
       livesDisplay.textContent = "3";
       completionScreen.hidden = true;
@@ -835,11 +853,16 @@
           player.groundedCloud = landingCloud;
           player.grounded = true;
           player.velocityY = 0;
+          if (player.jumpInProgress) {
+            awardPlatformChallenge(landingCloud);
+          }
+          player.jumpInProgress = false;
         } else if (feet >= floorTop) {
           player.y = floorTop - 50;
           player.groundedCloud = null;
           player.grounded = true;
           player.velocityY = 0;
+          player.jumpInProgress = false;
         }
       }
     }
@@ -927,6 +950,8 @@
 
     nextLevelButton.addEventListener("click", () => {
       if (gameOver) {
+        score = levelScoreAtStart;
+        scoreDisplay.textContent = String(score);
         loadLevel(currentLevel);
         startButton.focus();
         startGameLoop();
@@ -965,6 +990,7 @@
       if (!event.repeat && !isCloudTimeControl && [" ", "ArrowUp", "w"].includes(key) && player.grounded) {
         player.groundedCloud = null;
         player.grounded = false;
+        player.jumpInProgress = true;
         player.velocityY = -620;
       }
       if (!event.repeat && key === "q") {
