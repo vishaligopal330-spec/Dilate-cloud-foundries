@@ -158,7 +158,8 @@
     .game-status {
       display: flex;
       justify-content: center;
-      gap: 1rem;
+      flex-wrap: wrap;
+      gap: 0.6rem;
       margin-bottom: 0;
     }
 
@@ -381,6 +382,7 @@
       <p>Lives: <span id="lives">3</span></p>
       <p>Cloud Time: <span id="cloudDuration">1.0x</span></p>
       <p>Dilation Energy: <span id="dilationEnergy">Unlimited</span></p>
+      <p>Time: <span id="countdown">1:30</span></p>
     </section>
 
     <section class="game-board" aria-label="Game area">
@@ -426,6 +428,7 @@
     const levelDisplay = document.getElementById("level");
     const livesDisplay = document.getElementById("lives");
     const dilationEnergyDisplay = document.getElementById("dilationEnergy");
+    const countdownDisplay = document.getElementById("countdown");
     const completionScreen = document.getElementById("completionScreen");
     const completionTitle = document.getElementById("completionTitle");
     const completionMessage = document.getElementById("completionMessage");
@@ -434,6 +437,7 @@
     const levelConfigs = {
       1: {
         start: { x: 430, y: 430 },
+        timeLimit: 90,
         objective: "Level 1 Objective: Jump across the clouds and collect the golden star.",
         goal: { x: 730, y: 115, radius: 24 },
         clouds: [
@@ -446,6 +450,7 @@
       },
       2: {
         start: { x: 430, y: 430 },
+        timeLimit: 60,
         objective: "Level 2 Objective: Avoid storm orbs and jump across quicker clouds to collect the golden star.",
         goal: { x: 680, y: 150, radius: 40 },
         clouds: [
@@ -490,6 +495,7 @@
     let score = 0;
     let lives = 3;
     let dilationEnergy = maxDilationEnergy;
+    let timeRemaining = levelConfigs[1].timeLimit;
 
     function drawCloud(x, y, scale = 1) {
       context.save();
@@ -652,6 +658,27 @@
       });
     }
 
+    function updateCountdownDisplay() {
+      const totalSeconds = Math.ceil(timeRemaining);
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = String(totalSeconds % 60).padStart(2, "0");
+      countdownDisplay.textContent = `${minutes}:${seconds}`;
+    }
+
+    function showLevelFailure(title, message, objective) {
+      gameOver = true;
+      levelComplete = true;
+      completionTitle.textContent = title;
+      completionMessage.textContent = message;
+      nextLevelButton.textContent = "Retry Level";
+      levelObjective.textContent = objective;
+      updateDilationEnergyDisplay();
+      completionScreen.hidden = false;
+      startButton.disabled = true;
+      pauseButton.disabled = true;
+      nextLevelButton.focus();
+    }
+
     function handleObstacleCollisions(deltaSeconds) {
       player.invulnerableTime = Math.max(0, player.invulnerableTime - deltaSeconds);
       if (player.invulnerableTime > 0) {
@@ -668,17 +695,11 @@
       lives -= 1;
       livesDisplay.textContent = String(lives);
       if (lives === 0) {
-        gameOver = true;
-        levelComplete = true;
-        completionTitle.textContent = "Out of Lives!";
-        completionMessage.textContent = "The storm orbs caught you. Try Level 2 again.";
-        nextLevelButton.textContent = "Retry Level";
-        levelObjective.textContent = "Out of lives. Retry Level 2 to try again.";
-        updateDilationEnergyDisplay();
-        completionScreen.hidden = false;
-        startButton.disabled = true;
-        pauseButton.disabled = true;
-        nextLevelButton.focus();
+        showLevelFailure(
+          "Out of Lives!",
+          "The storm orbs caught you. Try the level again.",
+          `Out of lives. Retry Level ${currentLevel} to try again.`
+        );
         return true;
       }
 
@@ -723,6 +744,8 @@
       currentLevel = levelNumber;
       dilationEnergy = maxDilationEnergy;
       levelDisplay.textContent = String(levelNumber);
+      timeRemaining = config.timeLimit;
+      updateCountdownDisplay();
       levelObjective.textContent = config.objective;
       clouds = config.clouds.map((cloud) => ({ ...cloud }));
       obstacles = (config.obstacles || []).map((obstacle) => ({ ...obstacle }));
@@ -831,28 +854,38 @@
         lastFrameTime = timestamp;
 
         if (!levelComplete) {
-          updateClouds(deltaSeconds);
-          updateObstacles(deltaSeconds);
-          updatePlayer(deltaSeconds);
+          timeRemaining = Math.max(0, timeRemaining - deltaSeconds);
+          updateCountdownDisplay();
+          if (timeRemaining === 0) {
+            showLevelFailure(
+              "Time's Up!",
+              "The countdown ended before you collected the golden star.",
+              `Time's up. Retry Level ${currentLevel} to try again.`
+            );
+          } else {
+            updateClouds(deltaSeconds);
+            updateObstacles(deltaSeconds);
+            updatePlayer(deltaSeconds);
 
-          const hitObstacle = handleObstacleCollisions(deltaSeconds);
-          const distanceToGoal = Math.hypot(player.x - goal.x, player.y - goal.y);
-          if (!hitObstacle && distanceToGoal < goal.radius + 22) {
-            goal.collected = true;
-            levelComplete = true;
-            score += 100;
-            scoreDisplay.textContent = String(score);
-            completionTitle.textContent = `Level ${currentLevel} Complete!`;
-            completionMessage.textContent = currentLevel === 1
-              ? "You collected the golden star. Ready for the next challenge?"
-              : "You collected the golden star and completed all available levels.";
-            nextLevelButton.textContent = currentLevel === 1 ? "Next Level" : "Play Again";
-            levelObjective.textContent = "Objective complete! Golden star collected.";
-            updateDilationEnergyDisplay();
-            completionScreen.hidden = false;
-            nextLevelButton.focus();
-            startButton.disabled = true;
-            pauseButton.disabled = true;
+            const hitObstacle = handleObstacleCollisions(deltaSeconds);
+            const distanceToGoal = Math.hypot(player.x - goal.x, player.y - goal.y);
+            if (!hitObstacle && distanceToGoal < goal.radius + 22) {
+              goal.collected = true;
+              levelComplete = true;
+              score += 100;
+              scoreDisplay.textContent = String(score);
+              completionTitle.textContent = `Level ${currentLevel} Complete!`;
+              completionMessage.textContent = currentLevel === 1
+                ? "You collected the golden star. Ready for the next challenge?"
+                : "You collected the golden star and completed all available levels.";
+              nextLevelButton.textContent = currentLevel === 1 ? "Next Level" : "Play Again";
+              levelObjective.textContent = "Objective complete! Golden star collected.";
+              updateDilationEnergyDisplay();
+              completionScreen.hidden = false;
+              nextLevelButton.focus();
+              startButton.disabled = true;
+              pauseButton.disabled = true;
+            }
           }
         }
         drawScene();
