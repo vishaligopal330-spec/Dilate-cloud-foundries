@@ -178,6 +178,7 @@
     }
 
     .game-board {
+      position: relative;
       min-height: 0;
       overflow: hidden;
       border: 2px solid rgba(184, 221, 255, 0.32);
@@ -186,6 +187,23 @@
         radial-gradient(circle at 82% 18%, rgba(255, 248, 205, 0.95) 0 2.5rem, transparent 2.6rem),
         linear-gradient(180deg, #73c5e8 0%, #a9daf1 68%, #edf7fc 100%);
       box-shadow: 0 20px 55px rgba(2, 12, 27, 0.48);
+    }
+
+    .level-objective {
+      position: absolute;
+      top: 0.8rem;
+      left: 0.8rem;
+      z-index: 1;
+      margin: 0;
+      padding: 0.55rem 0.85rem;
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      border-radius: 999px;
+      color: #173b63;
+      font-size: 0.9rem;
+      font-weight: 800;
+      background: rgba(255, 255, 255, 0.82);
+      box-shadow: 0 4px 14px rgba(23, 59, 99, 0.18);
+      pointer-events: none;
     }
 
     #gameCanvas {
@@ -248,6 +266,11 @@
       filter: brightness(1.15);
     }
 
+    .game-controls button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
     .game-controls button:focus-visible {
       outline: 3px solid var(--gold);
       outline-offset: 3px;
@@ -308,6 +331,7 @@
       <canvas id="gameCanvas" width="800" height="600">
         Your browser does not support the canvas element.
       </canvas>
+      <p class="level-objective" id="levelObjective" role="status" aria-live="polite">Level 1: Reach the golden star!</p>
     </section>
 
     <footer class="game-controls">
@@ -334,9 +358,11 @@
     const compressButton = document.getElementById("compressButton");
     const cloudDurationDisplay = document.getElementById("cloudDuration");
     const cloudTimeControl = document.getElementById("cloudTimeControl");
+    const levelObjective = document.getElementById("levelObjective");
+    const scoreDisplay = document.getElementById("score");
 
     const player = {
-      x: 300,
+      x: 430,
       y: 430,
       width: 70,
       height: 96,
@@ -352,12 +378,15 @@
     let lastFrameTime = 0;
     let cloudTimeFactor = 1;
     const clouds = [
-      { x: 120, y: 150, scale: 0.75, speed: 21 },
-      { x: 680, y: 250, scale: 0.55, speed: 33 },
-      { x: 360, y: 120, scale: 0.45, speed: 15 },
-      { x: 300, y: 520, scale: 1.25, speed: 11 },
-      { x: 650, y: 530, scale: 1.45, speed: 13 }
+      { x: 130, y: 270, scale: 0.7, speed: 9 },
+      { x: 280, y: 390, scale: 0.8, speed: 11 },
+      { x: 430, y: 520, scale: 1.15, speed: 8 },
+      { x: 570, y: 390, scale: 0.9, speed: 10 },
+      { x: 700, y: 260, scale: 0.8, speed: 9 }
     ];
+    const initialCloudPositions = clouds.map((cloud) => cloud.x);
+    const goal = { x: 730, y: 115, radius: 24, collected: false };
+    let levelComplete = false;
 
     function drawCloud(x, y, scale = 1) {
       context.save();
@@ -369,6 +398,33 @@
       context.arc(-10, 0, 42, 0, Math.PI * 2);
       context.arc(28, 10, 34, 0, Math.PI * 2);
       context.arc(48, 20, 24, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
+    }
+
+    function drawGoal() {
+      if (goal.collected) {
+        return;
+      }
+
+      context.save();
+      context.translate(goal.x, goal.y);
+      context.fillStyle = "#ffd166";
+      context.shadowColor = "rgba(255, 209, 102, 0.9)";
+      context.shadowBlur = 22;
+      context.beginPath();
+      for (let point = 0; point < 10; point += 1) {
+        const radius = point % 2 === 0 ? goal.radius : goal.radius * 0.45;
+        const angle = -Math.PI / 2 + point * Math.PI / 5;
+        const x = Math.cos(angle) * radius;
+        const y = Math.sin(angle) * radius;
+        if (point === 0) {
+          context.moveTo(x, y);
+        } else {
+          context.lineTo(x, y);
+        }
+      }
+      context.closePath();
       context.fill();
       context.restore();
     }
@@ -436,7 +492,19 @@
       clouds.forEach((cloud) => {
         drawCloud(cloud.x, cloud.y, cloud.scale);
       });
+      drawGoal();
       drawPlayer();
+
+      if (levelComplete) {
+        context.fillStyle = "rgba(7, 24, 47, 0.72)";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.fillStyle = "#ffffff";
+        context.textAlign = "center";
+        context.font = "bold 42px 'Trebuchet MS', sans-serif";
+        context.fillText("Level 1 Complete!", canvas.width / 2, canvas.height / 2);
+        context.font = "20px 'Trebuchet MS', sans-serif";
+        context.fillText("Press Restart to play again", canvas.width / 2, canvas.height / 2 + 38);
+      }
     }
 
     function updateClouds(deltaSeconds) {
@@ -535,10 +603,26 @@
         const deltaSeconds = Math.min((timestamp - lastFrameTime) / 1000, 0.05);
         lastFrameTime = timestamp;
 
-        updatePlayer(deltaSeconds);
-        updateClouds(deltaSeconds);
+        if (!levelComplete) {
+          updateClouds(deltaSeconds);
+          updatePlayer(deltaSeconds);
+
+          const distanceToGoal = Math.hypot(player.x - goal.x, player.y - goal.y);
+          if (distanceToGoal < goal.radius + 22) {
+            goal.collected = true;
+            levelComplete = true;
+            scoreDisplay.textContent = "100";
+            levelObjective.textContent = "Level 1 complete! Star collected.";
+            startButton.disabled = true;
+            pauseButton.disabled = true;
+          }
+        }
         drawScene();
-        animationFrameId = requestAnimationFrame(gameLoop);
+        if (!levelComplete) {
+          animationFrameId = requestAnimationFrame(gameLoop);
+        } else {
+          animationFrameId = null;
+        }
       }
     }
 
@@ -563,17 +647,21 @@
     });
 
     restartButton.addEventListener("click", () => {
-      player.x = 300;
+      player.x = 430;
       player.y = 430;
       player.velocityY = 0;
       player.groundedCloud = null;
       player.grounded = false;
+      clouds.forEach((cloud, index) => {
+        cloud.x = initialCloudPositions[index];
+      });
+      goal.collected = false;
+      levelComplete = false;
+      scoreDisplay.textContent = "0";
+      levelObjective.textContent = "Level 1: Reach the golden star!";
+      startButton.disabled = false;
+      pauseButton.disabled = false;
       setCloudTimeFactor(1);
-      clouds[0].x = 120;
-      clouds[1].x = 680;
-      clouds[2].x = 360;
-      clouds[3].x = 300;
-      clouds[4].x = 650;
       if (animationFrameId !== null) {
         cancelAnimationFrame(animationFrameId);
       }
