@@ -260,6 +260,21 @@
       font: 800 clamp(1.7rem, 5vw, 2.4rem) Georgia, "Times New Roman", serif;
     }
 
+    @keyframes completion-pop {
+      from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.96);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .completion-screen:not([hidden]) .completion-card {
+      animation: completion-pop 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+
     .completion-card p {
       margin: 0 0 1.25rem;
       line-height: 1.5;
@@ -274,10 +289,13 @@
       background: linear-gradient(180deg, #ffe08a, #ffc84d);
       box-shadow: 0 7px 18px rgba(110, 82, 21, 0.25);
       cursor: pointer;
+      transition: transform 160ms ease, filter 160ms ease, box-shadow 160ms ease;
     }
 
     .completion-card button:hover {
       filter: brightness(1.06);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 22px rgba(110, 82, 21, 0.32);
     }
 
     .completion-card button:focus-visible {
@@ -320,6 +338,7 @@
       box-shadow: 0 8px 18px rgba(2, 12, 27, 0.38);
       cursor: pointer;
       list-style: none;
+      transition: transform 160ms ease, filter 160ms ease, box-shadow 160ms ease;
     }
 
     .instructions-panel summary::-webkit-details-marker {
@@ -388,10 +407,18 @@
       background: linear-gradient(180deg, #276fa5, #124873);
       box-shadow: 0 8px 18px rgba(2, 12, 27, 0.38);
       cursor: pointer;
+      transition: transform 160ms ease, filter 160ms ease, box-shadow 160ms ease;
     }
 
     .game-controls button:hover {
       filter: brightness(1.15);
+      transform: translateY(-2px);
+      box-shadow: 0 11px 22px rgba(2, 12, 27, 0.42);
+    }
+
+    .instructions-panel summary:hover {
+      filter: brightness(1.15);
+      transform: translateY(-2px);
     }
 
     .game-controls button:disabled {
@@ -438,6 +465,14 @@
     @media (prefers-reduced-motion: reduce) {
       body::before {
         animation: none;
+      }
+
+      .completion-screen:not([hidden]) .completion-card,
+      .completion-card button,
+      .game-controls button,
+      .instructions-panel summary {
+        animation: none;
+        transition: none;
       }
     }
   </style>
@@ -517,6 +552,7 @@
     const completionTitle = document.getElementById("completionTitle");
     const completionMessage = document.getElementById("completionMessage");
     const nextLevelButton = document.getElementById("nextLevelButton");
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const levelConfigs = {
       1: {
@@ -583,6 +619,8 @@
     let dilationEnergy = maxDilationEnergy;
     let timeRemaining = levelConfigs[1].timeLimit;
     let visitedPlatforms = new Set();
+    let visualTime = 0;
+    let particles = [];
 
     function drawCloud(x, y, scale = 1) {
       context.save();
@@ -605,9 +643,12 @@
 
       context.save();
       context.translate(goal.x, goal.y);
+      context.rotate(prefersReducedMotion ? 0 : Math.sin(visualTime * 1.4) * 0.08);
+      const pulse = prefersReducedMotion ? 1 : 1 + Math.sin(visualTime * 3.2) * 0.06;
+      context.scale(pulse, pulse);
       context.fillStyle = "#ffd166";
       context.shadowColor = "rgba(255, 209, 102, 0.9)";
-      context.shadowBlur = 22;
+      context.shadowBlur = prefersReducedMotion ? 22 : 20 + Math.sin(visualTime * 3.2) * 7;
       context.beginPath();
       for (let point = 0; point < 10; point += 1) {
         const radius = point % 2 === 0 ? goal.radius : goal.radius * 0.45;
@@ -630,7 +671,7 @@
       context.translate(obstacle.x, obstacle.y);
       context.fillStyle = "rgba(54, 48, 101, 0.94)";
       context.shadowColor = "rgba(94, 72, 160, 0.8)";
-      context.shadowBlur = 18;
+      context.shadowBlur = prefersReducedMotion ? 18 : 14 + Math.sin(visualTime * 7 + obstacle.x) * 4;
       context.beginPath();
       context.arc(0, 0, obstacle.radius, 0, Math.PI * 2);
       context.fill();
@@ -651,7 +692,13 @@
 
     function drawPlayer() {
       context.save();
-      context.translate(player.x, player.y);
+      const moving = keys.ArrowLeft || keys.ArrowRight || keys.a || keys.d;
+      const bob = !prefersReducedMotion && player.grounded
+        ? moving ? Math.abs(Math.sin(visualTime * 13)) * 2.5 : Math.sin(visualTime * 2.2) * 1.2
+        : 0;
+      const stride = moving && !prefersReducedMotion ? Math.sin(visualTime * 15) * 3 : 0;
+      context.globalAlpha = !prefersReducedMotion && player.invulnerableTime > 0 && Math.floor(visualTime * 14) % 2 === 0 ? 0.48 : 1;
+      context.translate(player.x, player.y + bob);
 
       context.fillStyle = "rgba(23, 74, 119, 0.25)";
       context.beginPath();
@@ -659,8 +706,8 @@
       context.fill();
 
       context.fillStyle = "#173b63";
-      context.fillRect(-28, 5, 18, 42);
-      context.fillRect(10, 5, 18, 42);
+      context.fillRect(-28, 5 + Math.max(0, stride), 18, 42 - Math.max(0, stride));
+      context.fillRect(10, 5 + Math.max(0, -stride), 18, 42 - Math.max(0, -stride));
       context.fillStyle = "#315f88";
       context.fillRect(-31, -22, 62, 54);
 
@@ -698,6 +745,48 @@
       context.restore();
     }
 
+    function spawnParticles(x, y, color, count, speed) {
+      if (prefersReducedMotion) {
+        return;
+      }
+
+      for (let index = 0; index < count; index += 1) {
+        const angle = Math.PI * 2 * index / count;
+        const velocity = speed * (0.65 + (index % 3) * 0.18);
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * velocity,
+          vy: Math.sin(angle) * velocity - 18,
+          life: 0.7,
+          maxLife: 0.7,
+          size: 2 + index % 3,
+          color
+        });
+      }
+    }
+
+    function updateParticles(deltaSeconds) {
+      particles.forEach((particle) => {
+        particle.x += particle.vx * deltaSeconds;
+        particle.y += particle.vy * deltaSeconds;
+        particle.vy += 90 * deltaSeconds;
+        particle.life -= deltaSeconds;
+      });
+      particles = particles.filter((particle) => particle.life > 0);
+    }
+
+    function drawParticles() {
+      particles.forEach((particle) => {
+        context.globalAlpha = particle.life / particle.maxLife;
+        context.fillStyle = particle.color;
+        context.beginPath();
+        context.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+        context.fill();
+      });
+      context.globalAlpha = 1;
+    }
+
     function drawScene() {
       context.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -709,12 +798,14 @@
       context.arc(650, 105, 42, 0, Math.PI * 2);
       context.fill();
 
-      clouds.forEach((cloud) => {
-        drawCloud(cloud.x, cloud.y, cloud.scale);
+      clouds.forEach((cloud, index) => {
+        const bob = prefersReducedMotion ? 0 : Math.sin(visualTime * 1.6 + index * 1.7) * 2;
+        drawCloud(cloud.x, cloud.y + bob, cloud.scale);
       });
       obstacles.forEach(drawObstacle);
       drawGoal();
       drawPlayer();
+      drawParticles();
     }
 
     function updateClouds(deltaSeconds) {
@@ -795,6 +886,7 @@
 
       lives -= 1;
       livesDisplay.textContent = String(lives);
+      spawnParticles(player.x, player.y, "#a88bf0", 14, 72);
       if (lives === 0) {
         showLevelFailure(
           "Out of Lives!",
@@ -859,6 +951,12 @@
       player.grounded = false;
       player.invulnerableTime = 0;
       player.jumpInProgress = false;
+      if (animationFrameId !== null) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+      }
+      visualTime = 0;
+      particles = [];
       keys = {};
       levelComplete = false;
       gameOver = false;
@@ -963,6 +1061,7 @@
           player.grounded = true;
           player.velocityY = 0;
           if (player.jumpInProgress) {
+            spawnParticles(player.x, player.y + 48, "rgba(255, 255, 255, 0.9)", 8, 42);
             awardPlatformChallenge(landingCloud);
           }
           player.jumpInProgress = false;
@@ -984,6 +1083,8 @@
 
         const deltaSeconds = Math.min((timestamp - lastFrameTime) / 1000, 0.05);
         lastFrameTime = timestamp;
+        visualTime += deltaSeconds;
+        updateParticles(deltaSeconds);
 
         if (!levelComplete) {
           timeRemaining = Math.max(0, timeRemaining - deltaSeconds);
@@ -1002,6 +1103,7 @@
             const hitObstacle = handleObstacleCollisions(deltaSeconds);
             const distanceToGoal = Math.hypot(player.x - goal.x, player.y - goal.y);
             if (!hitObstacle && distanceToGoal < goal.radius + 22) {
+              spawnParticles(goal.x, goal.y, "#ffd166", 28, 110);
               goal.collected = true;
               levelComplete = true;
               completionScreen.classList.remove("is-loss");
@@ -1024,7 +1126,7 @@
           }
         }
         drawScene();
-        if (!levelComplete) {
+        if (!levelComplete || particles.length > 0) {
           animationFrameId = requestAnimationFrame(gameLoop);
         } else {
           animationFrameId = null;
