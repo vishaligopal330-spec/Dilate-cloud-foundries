@@ -206,6 +206,61 @@
       pointer-events: none;
     }
 
+    .completion-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      display: grid;
+      place-items: center;
+      padding: 1rem;
+      background: rgba(5, 23, 45, 0.62);
+    }
+
+    .completion-screen[hidden] {
+      display: none;
+    }
+
+    .completion-card {
+      width: min(100%, 26rem);
+      padding: 2rem;
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      border-radius: 24px;
+      color: #173b63;
+      background: linear-gradient(145deg, #ffffff, #dff4ff);
+      box-shadow: 0 20px 55px rgba(2, 12, 27, 0.42);
+    }
+
+    .completion-card h2 {
+      margin: 0 0 0.6rem;
+      color: #14517a;
+      font: 800 clamp(1.7rem, 5vw, 2.4rem) Georgia, "Times New Roman", serif;
+    }
+
+    .completion-card p {
+      margin: 0 0 1.25rem;
+      line-height: 1.5;
+    }
+
+    .completion-card button {
+      padding: 0.8rem 1.5rem;
+      border: 0;
+      border-radius: 999px;
+      color: #102b46;
+      font: 800 1rem "Trebuchet MS", "Segoe UI", sans-serif;
+      background: linear-gradient(180deg, #ffe08a, #ffc84d);
+      box-shadow: 0 7px 18px rgba(110, 82, 21, 0.25);
+      cursor: pointer;
+    }
+
+    .completion-card button:hover {
+      filter: brightness(1.06);
+    }
+
+    .completion-card button:focus-visible {
+      outline: 3px solid #14517a;
+      outline-offset: 3px;
+    }
+
     #gameCanvas {
       display: block;
       width: 100%;
@@ -332,6 +387,13 @@
         Your browser does not support the canvas element.
       </canvas>
       <p class="level-objective" id="levelObjective" role="status" aria-live="polite">Level 1 Objective: Jump across the clouds and collect the golden star.</p>
+      <div class="completion-screen" id="completionScreen" role="dialog" aria-modal="true" aria-labelledby="completionTitle" hidden>
+        <section class="completion-card">
+          <h2 id="completionTitle">Level 1 Complete!</h2>
+          <p id="completionMessage">You collected the golden star.</p>
+          <button id="nextLevelButton" type="button">Next Level</button>
+        </section>
+      </div>
     </section>
 
     <footer class="game-controls">
@@ -360,6 +422,38 @@
     const cloudTimeControl = document.getElementById("cloudTimeControl");
     const levelObjective = document.getElementById("levelObjective");
     const scoreDisplay = document.getElementById("score");
+    const levelDisplay = document.getElementById("level");
+    const completionScreen = document.getElementById("completionScreen");
+    const completionTitle = document.getElementById("completionTitle");
+    const completionMessage = document.getElementById("completionMessage");
+    const nextLevelButton = document.getElementById("nextLevelButton");
+
+    const levelConfigs = {
+      1: {
+        start: { x: 430, y: 430 },
+        objective: "Level 1 Objective: Jump across the clouds and collect the golden star.",
+        goal: { x: 730, y: 115, radius: 24 },
+        clouds: [
+          { x: 130, y: 270, scale: 0.7, speed: 9 },
+          { x: 280, y: 390, scale: 0.8, speed: 11 },
+          { x: 430, y: 520, scale: 1.15, speed: 8 },
+          { x: 570, y: 390, scale: 0.9, speed: 10 },
+          { x: 700, y: 260, scale: 0.8, speed: 9 }
+        ]
+      },
+      2: {
+        start: { x: 430, y: 430 },
+        objective: "Level 2 Objective: Cross the quicker clouds and collect the golden star.",
+        goal: { x: 750, y: 115, radius: 24 },
+        clouds: [
+          { x: 100, y: 290, scale: 0.7, speed: 12 },
+          { x: 260, y: 410, scale: 0.8, speed: 15 },
+          { x: 430, y: 520, scale: 1.15, speed: 12 },
+          { x: 590, y: 390, scale: 0.9, speed: 14 },
+          { x: 720, y: 260, scale: 0.8, speed: 13 }
+        ]
+      }
+    };
 
     const player = {
       x: 430,
@@ -377,16 +471,11 @@
     let animationFrameId = null;
     let lastFrameTime = 0;
     let cloudTimeFactor = 1;
-    const clouds = [
-      { x: 130, y: 270, scale: 0.7, speed: 9 },
-      { x: 280, y: 390, scale: 0.8, speed: 11 },
-      { x: 430, y: 520, scale: 1.15, speed: 8 },
-      { x: 570, y: 390, scale: 0.9, speed: 10 },
-      { x: 700, y: 260, scale: 0.8, speed: 9 }
-    ];
-    const initialCloudPositions = clouds.map((cloud) => cloud.x);
-    const goal = { x: 730, y: 115, radius: 24, collected: false };
+    let currentLevel = 1;
+    let clouds = levelConfigs[currentLevel].clouds.map((cloud) => ({ ...cloud }));
+    let goal = { ...levelConfigs[currentLevel].goal, collected: false };
     let levelComplete = false;
+    let score = 0;
 
     function drawCloud(x, y, scale = 1) {
       context.save();
@@ -494,17 +583,6 @@
       });
       drawGoal();
       drawPlayer();
-
-      if (levelComplete) {
-        context.fillStyle = "rgba(7, 24, 47, 0.72)";
-        context.fillRect(0, 0, canvas.width, canvas.height);
-        context.fillStyle = "#ffffff";
-        context.textAlign = "center";
-        context.font = "bold 42px 'Trebuchet MS', sans-serif";
-        context.fillText("Level 1 Complete!", canvas.width / 2, canvas.height / 2);
-        context.font = "20px 'Trebuchet MS', sans-serif";
-        context.fillText("Press Restart to play again", canvas.width / 2, canvas.height / 2 + 38);
-      }
     }
 
     function updateClouds(deltaSeconds) {
@@ -526,6 +604,35 @@
       cloudTimeFactor = Math.max(0.5, Math.min(2.5, factor));
       cloudDurationDisplay.textContent = `${cloudTimeFactor.toFixed(2)}x`;
       cloudTimeControl.value = String(cloudTimeFactor);
+    }
+
+    function loadLevel(levelNumber) {
+      const config = levelConfigs[levelNumber];
+      currentLevel = levelNumber;
+      levelDisplay.textContent = String(levelNumber);
+      levelObjective.textContent = config.objective;
+      clouds = config.clouds.map((cloud) => ({ ...cloud }));
+      goal = { ...config.goal, collected: false };
+      player.x = config.start.x;
+      player.y = config.start.y;
+      player.velocityY = 0;
+      player.groundedCloud = null;
+      player.grounded = false;
+      keys = {};
+      levelComplete = false;
+      isRunning = false;
+      completionScreen.hidden = true;
+      startButton.disabled = false;
+      pauseButton.disabled = false;
+      pauseButton.textContent = "Pause";
+      setCloudTimeFactor(1);
+      drawScene();
+    }
+
+    function startGameLoop() {
+      isRunning = true;
+      lastFrameTime = 0;
+      gameLoop(performance.now());
     }
 
     function updatePlayer(deltaSeconds) {
@@ -611,8 +718,16 @@
           if (distanceToGoal < goal.radius + 22) {
             goal.collected = true;
             levelComplete = true;
-            scoreDisplay.textContent = "100";
+            score += 100;
+            scoreDisplay.textContent = String(score);
+            completionTitle.textContent = `Level ${currentLevel} Complete!`;
+            completionMessage.textContent = currentLevel === 1
+              ? "You collected the golden star. Ready for the next challenge?"
+              : "You collected the golden star and completed all available levels.";
+            nextLevelButton.textContent = currentLevel === 1 ? "Next Level" : "Play Again";
             levelObjective.textContent = "Objective complete! Golden star collected.";
+            completionScreen.hidden = false;
+            nextLevelButton.focus();
             startButton.disabled = true;
             pauseButton.disabled = true;
           }
@@ -627,10 +742,8 @@
     }
 
     startButton.addEventListener("click", () => {
-      if (!isRunning) {
-        isRunning = true;
-        lastFrameTime = 0;
-        gameLoop(performance.now());
+      if (!isRunning && !levelComplete) {
+        startGameLoop();
       }
     });
 
@@ -647,29 +760,23 @@
     });
 
     restartButton.addEventListener("click", () => {
-      player.x = 430;
-      player.y = 430;
-      player.velocityY = 0;
-      player.groundedCloud = null;
-      player.grounded = false;
-      clouds.forEach((cloud, index) => {
-        cloud.x = initialCloudPositions[index];
-      });
-      goal.collected = false;
-      levelComplete = false;
-      scoreDisplay.textContent = "0";
-      levelObjective.textContent = "Level 1 Objective: Jump across the clouds and collect the golden star.";
-      startButton.disabled = false;
-      pauseButton.disabled = false;
-      setCloudTimeFactor(1);
       if (animationFrameId !== null) {
         cancelAnimationFrame(animationFrameId);
       }
-      isRunning = true;
-      pauseButton.textContent = "Pause";
-      lastFrameTime = 0;
-      drawScene();
-      gameLoop(performance.now());
+      score = 0;
+      scoreDisplay.textContent = "0";
+      loadLevel(1);
+      startGameLoop();
+    });
+
+    nextLevelButton.addEventListener("click", () => {
+      if (currentLevel === 1) {
+        loadLevel(2);
+        startButton.focus();
+        startGameLoop();
+      } else {
+        restartButton.click();
+      }
     });
 
     stretchButton.addEventListener("click", () => {
@@ -712,7 +819,7 @@
       keys[event.key.length === 1 ? event.key.toLowerCase() : event.key] = false;
     });
 
-    drawScene();
+    loadLevel(1);
   </script>
 </body>
 </html>
