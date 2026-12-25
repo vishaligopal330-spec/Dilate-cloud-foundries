@@ -297,12 +297,67 @@
     }
 
     .game-controls {
+      position: relative;
       display: flex;
       justify-content: center;
       align-items: center;
       flex-wrap: wrap;
       gap: 0.75rem;
       padding-top: 0;
+    }
+
+    .instructions-panel {
+      position: relative;
+    }
+
+    .instructions-panel summary {
+      padding: 0.75rem 1.1rem;
+      border: 1px solid rgba(184, 221, 255, 0.35);
+      border-radius: 999px;
+      color: var(--cloud-white);
+      font-weight: 700;
+      background: linear-gradient(180deg, #276fa5, #124873);
+      box-shadow: 0 8px 18px rgba(2, 12, 27, 0.38);
+      cursor: pointer;
+      list-style: none;
+    }
+
+    .instructions-panel summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .instructions-panel summary:focus-visible {
+      outline: 3px solid var(--gold);
+      outline-offset: 3px;
+    }
+
+    .instructions-content {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 0.65rem);
+      z-index: 4;
+      width: min(25rem, 88vw);
+      padding: 1rem 1.2rem;
+      border: 1px solid rgba(184, 221, 255, 0.48);
+      border-radius: 18px;
+      color: var(--cloud-white);
+      text-align: left;
+      background: rgba(7, 24, 47, 0.96);
+      box-shadow: 0 14px 35px rgba(2, 12, 27, 0.48);
+    }
+
+    .instructions-content p {
+      margin: 0.35rem 0;
+      line-height: 1.4;
+    }
+
+    .instructions-content kbd {
+      padding: 0.08rem 0.35rem;
+      border: 1px solid rgba(184, 221, 255, 0.4);
+      border-radius: 5px;
+      color: var(--gold);
+      font: inherit;
+      font-size: 0.9em;
     }
 
     .duration-control {
@@ -321,12 +376,6 @@
       width: 7rem;
       accent-color: var(--gold);
       cursor: pointer;
-    }
-
-    .control-hint {
-      margin: 0;
-      color: rgba(247, 251, 255, 0.88);
-      font-size: 0.8rem;
     }
 
     .game-controls button {
@@ -433,7 +482,17 @@
         Cloud duration
         <input id="cloudTimeControl" type="range" min="0.5" max="2.5" step="0.25" value="1" aria-describedby="cloudDuration">
       </label>
-      <p class="control-hint">Move: A/D or ←/→ · Jump: Space, W, or ↑ · New cloud +25 · Star +100</p>
+      <details class="instructions-panel">
+        <summary>Instructions</summary>
+        <div class="instructions-content">
+          <p><strong>Move:</strong> <kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd></p>
+          <p><strong>Jump:</strong> <kbd>Space</kbd>, <kbd>W</kbd>, or <kbd>↑</kbd></p>
+          <p><strong>Dilate clouds:</strong> <kbd>Q</kbd> stretches time; <kbd>E</kbd> compresses it. Use the buttons or slider too.</p>
+          <p><strong>Score:</strong> +25 for each new cloud landing; +100 for the star.</p>
+          <p><strong>Level 2:</strong> Avoid storm orbs; dilation uses limited energy.</p>
+          <p>Use <strong>Pause</strong> or <strong>Restart Level</strong> at any time.</p>
+        </div>
+      </details>
     </footer>
   </main>
 
