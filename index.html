@@ -398,12 +398,6 @@
       if (keys.ArrowRight || keys.d) {
         player.x += player.speed;
       }
-      if (keys.ArrowUp || keys.w) {
-        player.y -= player.speed;
-      }
-      if (keys.ArrowDown || keys.s) {
-        player.y += player.speed;
-      }
 
       player.x = Math.max(player.width / 2, Math.min(canvas.width - player.width / 2, player.x));
       player.y = Math.max(55, Math.min(canvas.height - 55, player.y));
@@ -448,7 +442,7 @@
     });
 
     window.addEventListener("keydown", (event) => {
-      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+      if (["ArrowLeft", "ArrowRight"].includes(event.key)) {
         event.preventDefault();
       }
       keys[event.key.length === 1 ? event.key.toLowerCase() : event.key] = true;
