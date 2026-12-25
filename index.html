@@ -163,7 +163,7 @@
     }
 
     .game-status p {
-      min-width: 7.5rem;
+      min-width: 7.25rem;
       margin: 0;
       padding: 0.65rem 1rem;
       border: 1px solid rgba(184, 221, 255, 0.18);
@@ -275,6 +275,7 @@
       <p>Score: <span id="score">0</span></p>
       <p>Level: <span id="level">1</span></p>
       <p>Lives: <span id="lives">3</span></p>
+      <p>Cloud Time: <span id="cloudDuration">1.0x</span></p>
     </section>
 
     <section class="game-board" aria-label="Game area">
@@ -287,6 +288,8 @@
       <button id="startButton" type="button">Start Game</button>
       <button id="pauseButton" type="button">Pause</button>
       <button id="restartButton" type="button">Restart</button>
+      <button id="stretchButton" type="button" title="Slow clouds down to stretch their duration">Stretch Time</button>
+      <button id="compressButton" type="button" title="Speed clouds up to compress their duration">Compress Time</button>
     </footer>
   </main>
 
@@ -296,6 +299,9 @@
     const startButton = document.getElementById("startButton");
     const pauseButton = document.getElementById("pauseButton");
     const restartButton = document.getElementById("restartButton");
+    const stretchButton = document.getElementById("stretchButton");
+    const compressButton = document.getElementById("compressButton");
+    const cloudDurationDisplay = document.getElementById("cloudDuration");
 
     const player = {
       x: 400,
@@ -309,6 +315,7 @@
     let keys = {};
     let animationFrameId = null;
     let lastFrameTime = 0;
+    let cloudTimeFactor = 1;
     const clouds = [
       { x: 120, y: 150, scale: 0.75, speed: 21 },
       { x: 680, y: 250, scale: 0.55, speed: 33 },
@@ -399,7 +406,7 @@
 
     function updateClouds(deltaSeconds) {
       clouds.forEach((cloud) => {
-        cloud.x += cloud.speed * deltaSeconds;
+        cloud.x += (cloud.speed / cloudTimeFactor) * deltaSeconds;
 
         const edge = 90 * cloud.scale;
         if (cloud.x - edge > canvas.width) {
@@ -460,6 +467,8 @@
     restartButton.addEventListener("click", () => {
       player.x = 400;
       player.y = 430;
+      cloudTimeFactor = 1;
+      cloudDurationDisplay.textContent = "1.0x";
       clouds[0].x = 120;
       clouds[1].x = 680;
       clouds[2].x = 360;
@@ -475,11 +484,29 @@
       gameLoop(performance.now());
     });
 
+    stretchButton.addEventListener("click", () => {
+      cloudTimeFactor = Math.min(2.5, cloudTimeFactor + 0.25);
+      cloudDurationDisplay.textContent = `${cloudTimeFactor.toFixed(2)}x`;
+    });
+
+    compressButton.addEventListener("click", () => {
+      cloudTimeFactor = Math.max(0.5, cloudTimeFactor - 0.25);
+      cloudDurationDisplay.textContent = `${cloudTimeFactor.toFixed(2)}x`;
+    });
+
     window.addEventListener("keydown", (event) => {
       if (["ArrowLeft", "ArrowRight"].includes(event.key)) {
         event.preventDefault();
       }
-      keys[event.key.length === 1 ? event.key.toLowerCase() : event.key] = true;
+      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+      keys[key] = true;
+
+      if (!event.repeat && key === "q") {
+        stretchButton.click();
+      }
+      if (!event.repeat && key === "e") {
+        compressButton.click();
+      }
     });
 
     window.addEventListener("keyup", (event) => {
